@@ -1,7 +1,7 @@
 # managed-by: workspace-mgr
 # 一套工作区的代理出口转发程序：在这一套自己的网络命名空间里，把被 nft 重定向过来的连接经上游代理转发出去。
 # 配置（含账号口令）在 root 专用的 /etc/workspace-mgr/egress/ws02.conf，经 LoadCredential 只读地交给这个单元，别的套看不到。
-# uid 64800 是 egress.nft 里写死的：只有它的直连被放行。设计见 docs/02-设计/11-代理出口设计.md。
+# uid 64800 是 egress.nft 里写死的：只有它的直连被放行。设计见 docs/design.md。
 #
 # 可靠性：Restart=always 且不限次数（StartLimitIntervalSec=0）；Type=notify + WatchdogSec，转发程序挂住了 systemd 会重启它；
 # 它每分钟经上游测一次延迟，用 STATUS= 告诉 systemd（root 用 systemctl show -p StatusText 读）。

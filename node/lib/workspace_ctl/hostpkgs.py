@@ -3,7 +3,7 @@
 Chrome 不装进系统。这里只做一件事：把 Chrome 的 .deb 下载到一个 root 专用、其他人只读的缓存目录，
 每套工作区自己（以 wsNN 身份）把它解包到自己的家目录，各有各的一份。
 
-几条规矩（都来自 docs/02-设计/10-桌面与智能体设计.md）：
+几条规矩（都来自 docs/design.md）：
 - 所有外部命令只经 runner，参数是列表、命令是绝对路径；输出不转发。
 - 不碰主机的 /etc/apt。Chrome 的源、密钥、列表目录和下载缓存都在 ctl 自己的目录里；
   主机装过 Chrome 时 /etc/apt/sources.list.d 里已经有同一个源，再加一份会让主机的 apt update 报 Signed-By 冲突。

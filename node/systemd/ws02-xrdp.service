@@ -5,7 +5,7 @@
 # 经 LoadCredential 只读交给这个单元，工作区读不到也改不了（所以关掉的剪贴板改不回来）。
 # 999 和 xrdp-front 的 590 都在 1024 以下：只有这个单元有 CAP_NET_BIND_SERVICE，xrdp 停下时工作区也抢不到这两个端口。
 # xrdp 的 pid 路径是编译时写死的 /run/xrdp，所以给它一个这一套私有的 tmpfs；ExecStartPre 的 + 只用来保证主机上有这个挂载点。
-# 设计见 docs/02-设计/10-桌面与智能体设计.md 第五节 b。
+# 设计见 docs/design.md 第五节 b。
 [Unit]
 Description=Workspace ws02 remote desktop gateway
 After=ws02-net.service ws02-desktop.service

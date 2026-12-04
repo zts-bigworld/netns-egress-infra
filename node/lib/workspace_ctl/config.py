@@ -222,7 +222,7 @@ TEMPLATE_DIR = LIB_DIR + "/templates"
 PROXY_BIN = LIB_DIR + "/workspace-proxy"
 XFER_BIN = LIB_DIR + "/xfer-server"  # 文件通道的受限强制命令（设计 26），通讯区钥匙的 command= 指向它
 
-# 代理出口：每套一个上游代理，这一套的联网流量在它自己的命名空间里被强制转给它。设计见 docs/02-设计/11-代理出口设计.md。
+# 代理出口：每套一个上游代理，这一套的联网流量在它自己的命名空间里被强制转给它。设计见 docs/design.md。
 # 配置（含账号口令）放在 root 专用的目录里，文件名是 wsNN.conf；账号口令不进 state.json、日志和命令行参数。
 EGRESS_DIR = ETC_DIR + "/egress"
 EGRESS_BIN = LIB_DIR + "/workspace-egress"
@@ -241,7 +241,7 @@ EGRESS_TYPES = ("socks5", "http")
 EGRESS_MAX_REQUEST_BYTES = 1024
 
 # 每套自己的环境特征（machine-id、时区、语言、屏幕分辨率）。目录 0700 root：工作区能读 /etc，别人读得到就白做了。
-# 设计见 docs/02-设计/12-环境特征设计.md。
+# 设计见 docs/design.md。
 IDENTITY_DIR = ETC_DIR + "/identity"
 IDENTITY_MAX_REQUEST_BYTES = 512
 IDENTITY_DEFAULTS = {"timezone": "America/Los_Angeles", "locale": "C.UTF-8", "screen": "1600x900"}
@@ -249,7 +249,7 @@ ZONEINFO_DIR = "/usr/share/zoneinfo"
 
 # 文件通道：每套一个以专用用户 wsNNf 身份运行的 sshd（在这一套自己的命名空间里，只监听 10.200.N.2:2222），给本机的 Mutagen、
 # sftp、rsync 用；它只看得见 /home/wsNN/data，两边都能读写靠 ACL。管理员经 root 的 ssh 用 ProxyJump 到它，服务器上没有新的对外监听。
-# 配置、主机密钥、授权公钥放在 root 专用目录 SSH_DIR/wsNN（单元里只读绑定到 /run/ws-files）。设计见 docs/02-设计/14-文件同步设计.md。
+# 配置、主机密钥、授权公钥放在 root 专用目录 SSH_DIR/wsNN（单元里只读绑定到 /run/ws-files）。设计见 docs/design.md。
 # wsNNf 的家目录在 FILES_HOME_DIR/wsNN（Mutagen 的代理程序装在这里），以 wsNN 运行的单元都看不到这个目录。
 SSH_DIR = ETC_DIR + "/ssh"
 FILES_HOME_DIR = "/var/lib/workspace-files"

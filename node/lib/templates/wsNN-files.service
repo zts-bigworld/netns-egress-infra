@@ -5,7 +5,7 @@
 # 所以它只看得见同步目录；两边都能读写靠 data 上的 ACL（wsNN-acl.service 以 wsNN 自己的身份设）。
 # 配置、主机密钥、授权公钥是 /etc/workspace-mgr/ssh/wsNN 的只读绑定；Mutagen 的代理程序在 wsNNf 自己的家目录里，工作区看不到。
 # 随工作区启动、随工作区停止（PartOf）；内存上限自己一份，同步吃满内存时只杀它自己，不连累 orca-ide。
-# 设计见 docs/02-设计/14-文件同步设计.md 第十一节。
+# 设计见 docs/design.md 第十一节。
 [Unit]
 Description=Workspace wsNN file channel
 After=wsNN-net.service wsNN.service

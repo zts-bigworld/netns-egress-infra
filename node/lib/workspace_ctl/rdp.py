@@ -1,4 +1,4 @@
-"""远程桌面的材料（隔离收紧 3，NFR-01(f)，设计 docs/02-设计/10-桌面与智能体设计.md 第五节 b）。
+"""远程桌面的材料（隔离收紧 3，NFR-01(f)，设计 docs/design.md 第五节 b）。
 
 xrdp 不再以 wsNN 运行，拆到 wsNN-xrdp.service（DynamicUser）。它要的证书、私钥、配置由 root 放在
 /etc/workspace-mgr/rdp/wsNN/（目录 0700 root，文件 0600 root），经 LoadCredential 只读交给那个单元，工作区读不到也改不了。

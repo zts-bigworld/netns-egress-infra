@@ -2,7 +2,7 @@
 # 文件通道的 ACL（wsNN）：让 wsNN 和文件通道的专用用户 wsNNf 都能读写 /home/wsNN/data。
 # 以 wsNN 自己的身份、在和 wsNN.service 一模一样的沙箱里运行：只改属主是 wsNN 的文件，不需要任何特权，
 # root 不碰工作区的目录树（root 传进来的文件由 ws-home-owner.service 先交还给 wsNN，第十二节）。由 workspace-ctl 在工作区启动时触发一次，之后 wsNN-acl.timer 每 5 分钟一次。
-# 设计见 docs/02-设计/14-文件同步设计.md 第十一节。
+# 设计见 docs/design.md 第十一节。
 [Unit]
 Description=Workspace wsNN file channel permissions
 After=wsNN-net.service

@@ -1,5 +1,5 @@
 # managed-by: workspace-mgr
-# 隔离工作区的防火墙基线。设计见 docs/02-设计/02-隔离设计.md 第三节。
+# 隔离工作区的防火墙基线。设计见 docs/design.md 第三节。
 # 修改后用 `nft -c -f` 检查、`nft -f` 加载。不要 restart ws-firewall.service（会连带重启所有工作区网络）。
 
 # 下面两行让重复加载成为原子替换：先确保表存在，再删掉，再整体重建。

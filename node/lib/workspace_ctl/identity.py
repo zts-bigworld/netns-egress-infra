@@ -1,6 +1,6 @@
 """每套工作区自己的环境特征：machine-id、时区、语言、屏幕分辨率。
 
-设计见 docs/02-设计/12-环境特征设计.md。同一台服务器上的几套工作区默认看到同一台机器；这里让每套有自己的一组：
+设计见 docs/design.md。同一台服务器上的几套工作区默认看到同一台机器；这里让每套有自己的一组：
 - machine-id：写在 root 专用的 /etc/workspace-mgr/identity/wsNN/machine-id，单元里只读绑定到这一套的 /etc/machine-id。
 - 时区、语言、分辨率：写在同一目录的 env 文件里，单元用 EnvironmentFile=- 读它。
 单元模板对所有套一样（文件不存在就跳过），所以这里只写文件，不重新渲染单元，也不需要 daemon-reload。

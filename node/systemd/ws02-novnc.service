@@ -3,7 +3,7 @@
 # websockify 同时提供 noVNC 的网页（来自系统软件包 /usr/share/novnc，不是工作区给的）和 websocket 转发，只监听回环。
 # 管理员的电脑经 SSH 隧道连到这个端口，用「专用浏览器」打开；工作区里看到的连接来源是 10.200.1.1，不是 SSH 客户端地址。
 # 它在主机上以动态用户运行，不碰工作区的家目录；目标地址固定为这一套自己的 Xvnc。
-# 设计见 docs/02-设计/17-VNC直连通道设计.md。
+# 设计见 docs/design.md。
 [Unit]
 Description=Forward browser desktop (noVNC) 127.0.0.1:35891 to workspace ws02 desktop
 After=ws02-desktop.service
