@@ -1,0 +1,77 @@
+# managed-by: workspace-mgr
+# 一套工作区的代理出口规则（断网保护）。设计见 docs/02-设计/11-代理出口设计.md 第三节和「2026-11-23 补充」。
+#
+# 这是**模板**：workspace-ctl 按每套的配置生成 /etc/workspace-mgr/egress/wsNN.nft（把下面三个 @ 占位换掉），
+# 在这一套自己的网络命名空间里用 `nft -f` 整体装入。模板本身也是能装的规则，只是更严：转发程序哪儿都连不了
+# （还没生成每套的文件时宁可断网，也不放行）。
+#
+# 谁能连哪里：
+# - uid 0：workspace-ctl 在命名空间里做的隔离自检。不重定向（否则自检会被骗过），但只能连本机和内网（chain root_out），
+#          公网当场拒绝。工作区里没有任何进程以 root 运行（NoNewPrivileges、空能力集）。
+# - uid 64800：wsNN-egress.service（转发程序），只有它直连，而且只能连配置的代理（chain forwarder，ctl 按配置填）。
+# - 去往 @channels 的（只有通讯区有：Orca 通道、文件通道连目标工作区的那一两个地址:端口，都在这台服务器里面，
+#   不出服务器）：不重定向、放行。
+# - 其余任何进程：TCP 被重定向到转发程序，UDP 53 被重定向到转发程序的 DNS，别的一律丢弃。
+# 最后那条 drop 的 comment 是版本标记（每套的文件里还带编号和内容的摘要）：workspace-ctl 每 30 秒看一眼，
+# 不在、是旧版、和现在的配置对不上就重新装。
+
+# 先确保表存在再删掉，再整体重建：重复装入是原子替换，不会留下旧规则。
+table inet wsegress
+delete table inet wsegress
+# 5.1.4 那一版另有一张 wsegress_pin，现在合进了这张表：顺手删掉
+table inet wsegress_pin
+delete table inet wsegress_pin
+
+table inet wsegress {
+	set channels {
+		type ipv4_addr . inet_service
+		# @CHANNELS@
+	}
+
+	chain nat_out {
+		type nat hook output priority -100; policy accept;
+		meta skuid { 0, 64800 } return
+		# 去往本命名空间自己的地址（回环、这一套自己的 veth 地址）：留在本机，不转给代理
+		fib daddr type local return
+		ip daddr 127.0.0.0/8 return
+		ip daddr . tcp dport @channels return
+		meta l4proto udp udp dport 53 redirect to :15053
+		meta l4proto tcp redirect to :15001
+	}
+
+	chain filter_out {
+		type filter hook output priority 0; policy accept;
+		meta skuid 64800 jump forwarder
+		meta skuid 0 jump root_out
+		fib daddr type local accept
+		# 回环：本机内部的连接，以及被重定向到转发程序的连接。
+		# 不能用 oifname "lo"：OUTPUT 钩子里 oifname 是重定向之前选好的网卡，重定向后的包它不等于 lo。
+		ip daddr 127.0.0.0/8 accept
+		ip6 daddr ::1 accept
+		ip daddr . tcp dport @channels accept
+		# 管理员经转发程序连进来的回包。
+		ct state established,related accept
+		# 直连、UDP、ICMP、IPv6……一律丢弃：代理不可用时这一套就是断网，不会走服务器自己的地址。
+		drop comment "wsegress-v3"
+	}
+
+	# 转发程序：回环、已经建立的连接照常；新连接只能去配置的代理。
+	chain forwarder {
+		ip daddr 127.0.0.0/8 accept
+		ip6 daddr ::1 accept
+		fib daddr type local accept
+		ct state established,related accept
+		# @FORWARDER@
+		drop
+	}
+
+	# root（只有 workspace-ctl 的自检）：本机、内网放行，公网当场拒绝（不等超时）。
+	chain root_out {
+		ip daddr 127.0.0.0/8 accept
+		ip6 daddr ::1 accept
+		fib daddr type local accept
+		ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } accept
+		meta l4proto tcp reject with tcp reset
+		reject with icmpx admin-prohibited
+	}
+}

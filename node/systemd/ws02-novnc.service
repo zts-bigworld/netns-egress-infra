@@ -1,0 +1,40 @@
+# managed-by: workspace-mgr
+# 浏览器里的远程桌面（noVNC）：主机 127.0.0.1:35891 → 命名空间内 10.200.1.2:5901（ws02-desktop.service 里的 Xvnc）。
+# websockify 同时提供 noVNC 的网页（来自系统软件包 /usr/share/novnc，不是工作区给的）和 websocket 转发，只监听回环。
+# 管理员的电脑经 SSH 隧道连到这个端口，用「专用浏览器」打开；工作区里看到的连接来源是 10.200.1.1，不是 SSH 客户端地址。
+# 它在主机上以动态用户运行，不碰工作区的家目录；目标地址固定为这一套自己的 Xvnc。
+# 设计见 docs/02-设计/17-VNC直连通道设计.md。
+[Unit]
+Description=Forward browser desktop (noVNC) 127.0.0.1:35891 to workspace ws02 desktop
+After=ws02-desktop.service
+Requires=ws02-desktop.service
+PartOf=ws02-desktop.service
+
+[Service]
+Type=simple
+# ws-novnc-web 就是 websockify，只是每个回应多一个 Cache-Control: no-cache：软件包里的网页是 2018 年的文件，没有它浏览器会把
+# 旧的 core/rfb.js 当新鲜的用几个月，下面的光标补丁到不了浏览器（设计 22 第十五节）
+ExecStart=/usr/local/lib/workspace-mgr/ws-novnc-web --web /usr/share/novnc 127.0.0.1:35891 10.200.1.2:5901
+# 界面语言（简体中文）：noVNC 1.0.0 只有繁体的 zh，由 workspace-ctl 按软件包的版本决定下面这一行是盖上安装包带的简体翻译
+# （只盖这一个文件，只在这个单元自己的挂载空间里，系统软件包的文件不动），还是一行注释（新版自带 zh_CN，不用盖）。
+# 界面语言：用 noVNC 软件包自带的
+# 光标：noVNC 1.0.0 在浏览器报告「带触摸」时不请求光标编码，光标就成了服务器画进画面里的，要等一个来回才动（拖动「很重」）。
+# 由 workspace-ctl 按软件包当前的 core/rfb.js 生成一份去掉这个判断的，同样只在这个单元自己的挂载空间里盖上去；
+# 新版 noVNC 没有这个判断，就是一行注释（设计 22 第十二节）。
+# 光标：用 noVNC 软件包自带的
+Restart=on-failure
+RestartSec=1
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+LockPersonality=yes
+MemoryMax=128M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

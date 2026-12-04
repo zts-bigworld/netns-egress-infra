@@ -1,0 +1,30 @@
+# managed-by: workspace-mgr
+# 隔离工作区的防火墙基线。设计见 docs/02-设计/02-隔离设计.md 第三节。
+# 修改后用 `nft -c -f` 检查、`nft -f` 加载。不要 restart ws-firewall.service（会连带重启所有工作区网络）。
+
+# 下面两行让重复加载成为原子替换：先确保表存在，再删掉，再整体重建。
+table inet wsiso
+delete table inet wsiso
+
+table inet wsiso {
+	chain input {
+		type filter hook input priority -10; policy accept;
+		# 主机经转发程序主动连工作区，回应要能回来。
+		iifname "veth-ws*" ct state established,related accept
+		# 工作区发给主机本机任何地址的新连接一律丢弃（含 SSH 端口和管理端口）。
+		# 本地补丁（ws02 站点特例）：允许工作区出口转发程序连主机的 socks5 代理
+		# 新版基线默认丢弃「工作区→主机」的新连接，而本机代理在 10.200.1.1:10899
+		iifname "veth-ws*" ip daddr 10.200.1.1 tcp dport 10899 accept
+		iifname "veth-ws*" drop
+	}
+
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		# 工作区之间不能互访。
+		iifname "veth-ws*" oifname "veth-ws*" drop
+		# 不能访问私网、链路本地（含云元数据地址）和运营商级 NAT 地址。
+		iifname "veth-ws*" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10 } drop
+		# 第二层 fail-closed：工作区仅经本机 INPUT 10.200.1.1:10899 出网，禁止任何经宿主机 FORWARD 转发出网。
+		iifname "veth-ws*" drop
+	}
+}

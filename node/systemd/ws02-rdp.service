@@ -1,0 +1,25 @@
+# managed-by: workspace-mgr
+# 主机 127.0.0.1:33891 → 命名空间内 10.200.1.2:999（ws02-xrdp.service）。只监听回环，和 ws02-proxy.service 同一个转发程序、同样的限制。
+# 管理员的 Windows 电脑经 SSH 隧道连到这个端口；工作区里看到的连接来源是 10.200.1.1，不是 SSH 客户端地址。
+[Unit]
+Description=Forward 127.0.0.1:33891 to workspace ws02 desktop
+After=ws02-xrdp.service
+Requires=ws02-xrdp.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/workspace-mgr/workspace-proxy --listen 127.0.0.1:33891 --target 10.200.1.2:999
+Restart=on-failure
+RestartSec=1
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

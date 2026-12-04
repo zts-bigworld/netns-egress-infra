@@ -1,0 +1,15 @@
+# managed-by: workspace-mgr
+[Unit]
+Description=Workspace wsNN network
+After=network-online.target ws-firewall.service
+Wants=network-online.target
+Requires=ws-firewall.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/etc/workspace-mgr/wsNN/net-up.sh
+ExecStop=/etc/workspace-mgr/wsNN/net-down.sh
+
+[Install]
+WantedBy=multi-user.target

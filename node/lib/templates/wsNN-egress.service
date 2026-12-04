@@ -1,0 +1,48 @@
+# managed-by: workspace-mgr
+# 一套工作区的代理出口转发程序：在这一套自己的网络命名空间里，把被 nft 重定向过来的连接经上游代理转发出去。
+# 配置（含账号口令）在 root 专用的 /etc/workspace-mgr/egress/wsNN.conf，经 LoadCredential 只读地交给这个单元，别的套看不到。
+# uid 64800 是 egress.nft 里写死的：只有它的直连被放行。设计见 docs/02-设计/11-代理出口设计.md。
+#
+# 可靠性：Restart=always 且不限次数（StartLimitIntervalSec=0）；Type=notify + WatchdogSec，转发程序挂住了 systemd 会重启它；
+# 它每分钟经上游测一次延迟，用 STATUS= 告诉 systemd（root 用 systemctl show -p StatusText 读）。
+# 这个单元起不来、或上游代理挂了，都**不拦着**工作区启动：规则已经把联网堵死了，工作区只是上不了网，管理员照常进得去。
+[Unit]
+Description=Workspace wsNN egress proxy forwarder
+After=wsNN-net.service
+Requires=wsNN-net.service
+Before=wsNN.service wsNN-desktop.service wsNN-setup.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+WatchdogSec=90
+User=64800
+Group=64800
+# 不放进 wsNN.slice：那是工作区自己的 CPU 配额。工作区忙起来（桌面、Chrome、编译）把配额用满时，整个 slice 一起被限流，
+# 转发程序也会被卡住，网速就时快时慢（2026-11-23）。它自己有下面的内存、任务数上限；Python 单线程最多用一个核。
+NetworkNamespacePath=/run/netns/wsNN
+LoadCredential=egress:/etc/workspace-mgr/egress/wsNN.conf
+Environment=PATH=/usr/bin:/bin
+# 规则在命名空间一建好时（net-up.sh）就装了；这里再装一遍是幂等的，保证转发程序起来之前规则一定在。
+# 装的是 workspace-ctl 为这一套生成的那份（转发程序钉死成只能连配置的代理）。没有这份就起不来——宁可断网。
+ExecStartPre=+/usr/sbin/ip netns exec wsNN /usr/sbin/nft -f /etc/workspace-mgr/egress/wsNN.nft
+ExecStart=/usr/local/lib/workspace-mgr/workspace-egress --credential egress
+Restart=always
+RestartSec=1
+TimeoutStartSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitNOFILE=4096
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+MemoryMax=256M
+TasksMax=1100
+
+[Install]
+WantedBy=multi-user.target

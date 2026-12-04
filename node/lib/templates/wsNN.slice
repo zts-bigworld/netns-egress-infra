@@ -1,0 +1,11 @@
+# managed-by: workspace-mgr
+# 这一套全部进程（orca-ide、桌面、Chrome、一次性安装）共用的资源上限。
+# 单个服务自己也有同样的上限；这里保证它们加起来不超过，桌面和 Chrome 不会把内存让给自己、挤掉 orca-ide。
+[Unit]
+Description=Workspace wsNN resources
+
+[Slice]
+CPUQuota=CPUQUOTA
+MemoryHigh=MEMHIGH
+MemoryMax=MEMMAX
+TasksMax=TASKSMAX

@@ -1,0 +1,46 @@
+# managed-by: workspace-mgr
+[Unit]
+Description=Workspace ws02
+After=ws02-net.service
+Requires=ws02-net.service
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+User=ws02
+Group=ws02
+Slice=ws02.slice
+WorkingDirectory=/home/ws02
+NetworkNamespacePath=/run/netns/ws02
+Environment=HOME=/home/ws02
+Environment=ORCA_USER_DATA_PATH=/home/ws02/.orca
+Environment=PATH=/home/ws02/.local/bin:/home/ws02/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TZ=Europe/London
+# 每套自己的环境特征（时区、语言、分辨率）：文件在 root 专用目录里，不存在就跳过；里面的值覆盖上面的 Environment=。
+EnvironmentFile=-/etc/workspace-mgr/identity/ws02/env
+ExecStart=/usr/bin/orca-ide serve --port 6771 --project-root /home/ws02 --pairing-address 127.0.0.1
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/ws02
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+BindReadOnlyPaths=-/etc/workspace-mgr/identity/ws02/machine-id:/etc/machine-id
+BindReadOnlyPaths=/usr/share/zoneinfo/Europe/London:/etc/localtime
+BindReadOnlyPaths=-/etc/workspace-mgr/identity/ws02/timezone:/etc/timezone
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/opt/workspace-mgr -/etc/hysteria -/usr/local/etc/xray -/etc/systemd/system
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=65535
+MemoryHigh=2560M
+MemoryMax=3072M
+TasksMax=1024
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

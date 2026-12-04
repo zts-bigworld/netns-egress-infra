@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily workspace site config drift check
+
+[Timer]
+OnCalendar=*-*-* 04:17:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=ws-site-check.service
+
+[Install]
+WantedBy=timers.target

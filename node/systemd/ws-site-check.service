@@ -1,0 +1,8 @@
+[Unit]
+Description=Workspace site config drift check (read-only)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ws-site-check
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,23 @@
+# managed-by: workspace-mgr
+[Unit]
+Description=Forward 127.0.0.1:6771 to workspace ws02
+After=ws02.service
+Requires=ws02.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/workspace-mgr/workspace-proxy --listen 127.0.0.1:6771 --target 10.200.1.2:6771
+Restart=on-failure
+RestartSec=1
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

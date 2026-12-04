@@ -1,0 +1,131 @@
+#!/bin/bash
+# ws-site-check — 站点配置漂移巡检（只读，不做任何修改）
+# 安装：/usr/local/sbin/ws-site-check  调度：ws-site-check.timer（每日）
+# 用途：把“产品重渲染 / 升级 / 手工改错”导致的配置回退照出来。
+set -u
+
+FAIL=0
+WARN=0
+pass() { printf '  OK    %s\n' "$1"; }
+warn() { printf '  WARN  %s\n' "$1"; WARN=$((WARN + 1)); }
+fail() { printf '  FAIL  %s\n' "$1"; FAIL=$((FAIL + 1)); }
+
+NU=/etc/workspace-mgr/ws02/net-up.sh
+TPL=/usr/local/lib/workspace-mgr/templates/net-up.sh
+BR=/usr/local/etc/xray/uk-bridge.json
+DI=/etc/systemd/system/ws02-desktop.service.d/99-hide-host.conf
+
+echo "== 1. 网络脚本（渲染产物） =="
+if [ -x "$NU" ]; then
+    pass "net-up.sh 存在且可执行"
+else
+    fail "net-up.sh 缺失或不可执行 —— 重启即断网"
+fi
+if [ -f "$NU" ]; then
+    if grep -qE '^[[:space:]]*iptables.*MASQUERADE' "$NU"; then
+        fail "net-up.sh 含宿主机 MASQUERADE（fail-open 回归，工作区会直连公网出口）"
+    else
+        pass "net-up.sh 无宿主机 MASQUERADE"
+    fi
+    if grep -q 'disable_ipv6=1' "$NU"; then
+        pass "netns 已禁用 IPv6"
+    else
+        fail "net-up.sh 缺 disable_ipv6=1"
+    fi
+    bash -n "$NU" 2>/dev/null && pass "net-up.sh 语法正确" || fail "net-up.sh 语法错误"
+fi
+
+echo "== 2. 产品模板（改它的源头） =="
+if [ -f "$TPL" ]; then
+    if grep -qE '^[[:space:]]*iptables.*MASQUERADE' "$TPL"; then
+        fail "模板含 MASQUERADE —— 30 秒内会把 net-up.sh 改回 fail-open"
+    else
+        pass "模板无 MASQUERADE"
+    fi
+    grep -q 'disable_ipv6=1' "$TPL" && pass "模板保留 disable_ipv6" || fail "模板缺 disable_ipv6"
+else
+    warn "模板不存在（路径变了？）"
+fi
+
+echo "== 3. 出口代理与回弹阻断 =="
+if [ -f "$BR" ]; then
+    python3 -m json.tool "$BR" >/dev/null 2>&1 && pass "uk-bridge.json 是合法 JSON" || fail "uk-bridge.json JSON 损坏"
+    grep -q '"blackhole"' "$BR" && pass "存在 blackhole 出站" || fail "缺 blackhole —— 工作区可回弹打本机/跳板/oci2"
+    grep -q '"listen": "10.200.1.1"' "$BR" && pass "10899 仅监听 10.200.1.1" || warn "10899 未收紧到 10.200.1.1"
+else
+    fail "uk-bridge.json 不存在"
+fi
+
+echo "== 4. 沙箱隐藏项 =="
+if [ -f "$DI" ]; then
+    miss=""
+    for p in /etc/systemd/system /opt/workspace-mgr /usr/local/etc/xray /etc/hysteria; do
+        grep -q -- "$p" "$DI" || miss="$miss $p"
+    done
+    if [ -z "$miss" ]; then
+        pass "drop-in 关键隐藏项齐全"
+    else
+        fail "drop-in 缺少:$miss"
+    fi
+    systemctl show ws02-desktop.service -p InaccessiblePaths --value | grep -q '/etc/systemd/system' \
+        && pass "ws02-desktop 已加载隐藏项" \
+        || fail "隐藏项未加载（需要 daemon-reload + 重启单元）"
+else
+    fail "ws02-desktop 的 99-hide-host.conf 不存在"
+fi
+
+echo "== 5. 单元与服务 =="
+EXEC=$(systemctl show ws02-net.service -p ExecStart --value 2>/dev/null | grep -oE '/etc/[^ ;"]+net-up\.sh' | head -1)
+if [ -n "$EXEC" ] && [ -x "$EXEC" ]; then
+    pass "ws02-net.service 的 ExecStart 目标存在"
+else
+    fail "ws02-net.service 的 ExecStart 指向不存在的文件（$EXEC）"
+fi
+for u in ws02-net.service ws02.service ws02-desktop.service xray-uk-bridge.service ws02-egress.service; do
+    systemctl is-active "$u" >/dev/null 2>&1 && pass "$u 运行中" || fail "$u 未运行"
+done
+BADOWN=$(stat -c '%U:%G' /etc/systemd/system/ws02*.service /etc/systemd/system/ws02*.slice 2>/dev/null | grep -vc '^root:root$')
+[ "$BADOWN" -eq 0 ] && pass "工作区单元属主均为 root:root" || fail "$BADOWN 个工作区单元属主不是 root:root"
+
+echo "== 6. 权限与配套 =="
+if find /opt/Orca/resources -maxdepth 0 -perm /022 2>/dev/null | grep -q .; then
+    fail "/opt/Orca/resources 组/其他人可写（本地提权风险）"
+else
+    pass "/opt/Orca/resources 不可被非属主写"
+fi
+[ "$(stat -c '%a' /etc/sudoers.d/workspace-mgr 2>/dev/null)" = "440" ] && pass "sudoers 权限 0440" || warn "sudoers 权限不是 0440"
+visudo -cf /etc/sudoers.d/workspace-mgr >/dev/null 2>&1 && pass "sudoers 语法正确" || fail "sudoers 语法错误"
+[ -f /etc/logrotate.d/workspace-mgr ] && pass "logrotate 配置存在" || warn "缺 /etc/logrotate.d/workspace-mgr"
+[ -f /etc/sysctl.d/99-workspace-mgr.conf ] && pass "sysctl 持久化存在" || warn "缺 /etc/sysctl.d/99-workspace-mgr.conf"
+grep -qx 'COMM=off' /etc/workspace-mgr/limits.conf 2>/dev/null && pass "limits.conf COMM=off" || warn "limits.conf 未关闭通讯区"
+
+echo "== 7. 无关服务应保持停止 =="
+for s in rpcbind avahi-daemon cups cups-browsed bluetooth; do
+    st=$(systemctl is-active "$s" 2>/dev/null)
+    if [ "$st" = "inactive" ] || [ "$st" = "unknown" ]; then
+        pass "$s 未运行"
+    else
+        fail "$s 仍在运行（$st）"
+    fi
+done
+
+echo "== 8. 回弹实测（连上但读不到数据才算被阻断） =="
+if command -v setpriv >/dev/null 2>&1 && ip netns list 2>/dev/null | awk '{print $1}' | grep -qx ws02; then
+    for t in 198.51.100.20 198.51.100.10; do
+        OUT=$(ip netns exec ws02 setpriv --reuid=1501 --regid=1501 --clear-groups \
+              timeout 6 bash -c "exec 3<>/dev/tcp/$t/22 && head -c 16 <&3" 2>/dev/null)
+        if [ -z "$OUT" ]; then
+            pass "工作区 -> $t:22 无响应（已阻断）"
+        else
+            fail "工作区 -> $t:22 仍可回弹（收到 ${OUT}）"
+        fi
+    done
+else
+    warn "无法执行回弹实测（netns 或 setpriv 不可用）"
+fi
+
+echo
+echo "------------------------------------------------"
+printf '结果：FAIL=%d  WARN=%d\n' "$FAIL" "$WARN"
+[ "$FAIL" -eq 0 ] || exit 1
+exit 0

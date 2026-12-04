@@ -1,0 +1,40 @@
+# managed-by: workspace-mgr
+# 配对（设计 25 第七节）：以 wsNN 身份、在这一套自己的网络命名空间里，用目标工作区的配对链接执行 orca environment add。
+# 一次性单元，由 workspace-ctl orcalink pair 启动，用完不留（没有 Install 段，不 enable）。
+# 配对链接在 root 专用的临时文件 /run/workspace-ctl/pair-wsNN（0600）里，经 LoadCredential 只读交给这个单元，
+# 不进命令行参数列表（workspace-ctl 的、systemctl 的）、日志、记录。唯一的例外是 orca environment add 自己的命令行：
+# 它只接受 --pairing-code，没有从标准输入读的办法，设计 25 第 7.2 节写明了这一点。
+# 沙箱和 wsNN.service 一样（同样看不到主机、别的套、日志）；没有 NetworkNamespacePath 以外的网络权限。
+[Unit]
+Description=Workspace wsNN pair with its target Orca (one-shot)
+After=wsNN-net.service wsNN-orcalink.service
+Requires=wsNN-net.service
+
+[Service]
+Type=oneshot
+User=WSUSER
+Group=WSUSER
+Slice=wsNN.slice
+WorkingDirectory=WSHOME
+NetworkNamespacePath=/run/netns/wsNN
+Environment=HOME=WSHOME
+Environment=ORCA_USER_DATA_PATH=WSHOME/.orca
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=ORCA_PAIR_NAME=ORCATARGETID
+LoadCredential=pair:/run/workspace-ctl/pair-wsNN
+ExecStart=/usr/local/lib/workspace-mgr/setup/ws-orcapair.sh
+TimeoutStartSec=120
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=WSHOME
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=65535
+MemoryMax=768M
+TasksMax=200

@@ -1,0 +1,48 @@
+# managed-by: workspace-mgr
+# 桌面：Xvnc（命名空间内 10.200.1.2:5901，主机上的转发和 xrdp 连这里）、Xfce、Chrome、智能体。
+# 沙箱和 ws02.service 完全一样：没有系统总线（loginctl 仍然连不上）、没有 sudo、/tmp 和 /dev/shm 是这一套私有的。
+# xrdp 不在这里：它会收到 RDP 客户端的电脑名，所以拆到不以 ws02 运行的 ws02-xrdp.service（设计 10 第五节 b）。
+[Unit]
+Description=Workspace ws02 desktop
+After=ws02-net.service
+Requires=ws02-net.service
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+User=ws02
+Group=ws02
+Slice=ws02.slice
+WorkingDirectory=/home/ws02
+NetworkNamespacePath=/run/netns/ws02
+Environment=HOME=/home/ws02
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=LANG=C.UTF-8
+# Xvnc 监听的地址：这一套命名空间里的 IP（不是 0.0.0.0，也不是 127.0.0.1）。ws-desktop.sh 缺了它就不起。
+Environment=WS_VNC_ADDR=10.200.1.2
+Environment=TZ=America/Los_Angeles
+# 每套自己的环境特征（时区、语言、分辨率）：文件在 root 专用目录里，不存在就跳过；里面的值覆盖上面的 Environment=。
+EnvironmentFile=-/etc/workspace-mgr/identity/ws02/env
+ExecStart=/usr/local/lib/workspace-mgr/setup/ws-desktop.sh
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/ws02
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+# 本地算力站（设计 29）：隔离区里 pc 连网关的套接字目录。只读绑定就够：连 Unix 套接字不要挂载可写，只要套接字文件本身允许。
+# 没有这个目录（没配对）就跳过；有了也只是一个套接字，里面不能新建文件（目录对这一套的用户有粘滞位，见 workspace-ctl compute）。
+BindReadOnlyPaths=-/run/workspace-compute/ws02:/run/compute
+BindReadOnlyPaths=-/etc/workspace-mgr/identity/ws02/machine-id:/etc/machine-id
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

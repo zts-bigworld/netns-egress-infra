@@ -1,0 +1,7 @@
+# managed-by: workspace-mgr
+[Unit]
+Description=Workspace firewall coexistence (accept rules in other forward-drop chains)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/workspace-ctl fw-compat

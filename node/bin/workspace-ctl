@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -I
+# managed-by: workspace-mgr
+# 隔离工作区系统的特权程序入口。-I 隔离模式不读环境变量和当前目录，所以模块路径在这里写死。
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "/usr/local/lib/workspace-mgr")
+
+from workspace_ctl.cli import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))

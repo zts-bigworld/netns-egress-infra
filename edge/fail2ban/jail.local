@@ -1,0 +1,11 @@
+[DEFAULT]
+backend = systemd
+bantime = 21600
+findtime = 1800
+maxretry = 4
+ignoreip = 127.0.0.1/8
+[sshd]
+enabled = true
+port = ssh
+
+journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd

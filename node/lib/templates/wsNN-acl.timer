@@ -1,0 +1,15 @@
+# managed-by: workspace-mgr
+# 每 5 分钟补一次文件通道的 ACL（wsNN-acl.service）：有的程序显式用 0600 建文件，mv 进来的文件也不继承默认 ACL。
+# 随工作区启动、停止（PartOf；workspace-ctl 在 start 时 enable 并启动，stop 时停用）。
+[Unit]
+Description=Workspace wsNN file channel permissions (periodic)
+PartOf=wsNN.service
+
+[Timer]
+OnActiveSec=5min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=wsNN-acl.service
+
+[Install]
+WantedBy=timers.target

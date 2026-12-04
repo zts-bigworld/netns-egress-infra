@@ -1,0 +1,8 @@
+[Unit]
+Description=Workspace integrity baseline check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/wsintegrity
+Nice=10
+IOSchedulingClass=idle

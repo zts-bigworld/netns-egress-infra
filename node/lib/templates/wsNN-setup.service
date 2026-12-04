@@ -1,0 +1,40 @@
+# managed-by: workspace-mgr
+# 一次性的环境安装：以 wsNN 身份、在这一套自己的网络命名空间和同一套沙箱里运行。
+# data 目录、桌面配置、口令和证书、私有 Chrome、智能体全部由它在家目录里创建。root 不往家目录写文件（NFR-06）。
+# 退出码 0 = 全部装好；100 加位掩码（codex=1 claude=2 grok=4 deepseek=8）= 只有这些智能体没装上；其他非 0 = 失败。
+[Unit]
+Description=Workspace wsNN environment setup
+After=wsNN-net.service
+Requires=wsNN-net.service
+
+[Service]
+Type=oneshot
+User=WSUSER
+Group=WSUSER
+Slice=wsNN.slice
+WorkingDirectory=WSHOME
+NetworkNamespacePath=/run/netns/wsNN
+Environment=HOME=WSHOME
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=TZ=America/Los_Angeles
+# 每套自己的环境特征（时区、语言、分辨率）：文件在 root 专用目录里，不存在就跳过；里面的值覆盖上面的 Environment=。
+EnvironmentFile=-/etc/workspace-mgr/identity/wsNN/env
+ExecStart=/usr/local/lib/workspace-mgr/setup/ws-setup.sh
+# 不能写成 100-115：systemd 249 不认范围写法（Failed to parse value），退出码 107 会被当成失败。逐个列出。
+SuccessExitStatus=100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115
+TimeoutStartSec=1500
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=WSHOME
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+# 本地算力站（设计 29）：和 wsNN.service 一样的沙箱（见 SandboxParityTest），套接字目录只读绑定，没有就跳过
+BindReadOnlyPaths=-/run/workspace-compute/wsNN:/run/compute
+BindReadOnlyPaths=-/etc/workspace-mgr/identity/wsNN/machine-id:/etc/machine-id
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=65535

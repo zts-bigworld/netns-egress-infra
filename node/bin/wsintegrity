@@ -1,0 +1,22 @@
+#!/bin/bash
+set -u
+BASE=/var/lib/wsintegrity/baseline.sha256
+LOG=/var/log/wsintegrity.log
+PATHS="/etc/passwd /etc/shadow /etc/sudoers /etc/sudoers.d /etc/ssh /etc/pam.d /etc/systemd/system /etc/workspace-mgr /root/.ssh /usr/local/bin /usr/local/sbin"
+snap(){ find $PATHS -type f 2>/dev/null | sort | xargs -r sha256sum 2>/dev/null; }
+CUR=$(snap); touch "$LOG"
+if [[ "${1:-}" == "--accept" ]] || [[ ! -f "$BASE" ]]; then
+  echo "$CUR" > "$BASE"
+  echo "[$(date -Is)] 基线已更新（$(wc -l < "$BASE") 个文件）" >> "$LOG"
+  exit 0
+fi
+D=$(diff <(cat "$BASE") <(echo "$CUR") || true)
+if [[ -n "$D" ]]; then
+  {
+    echo "[$(date -Is)] 检测到未确认变化（基线未自动覆盖，核实后请运行 wsintegrity --accept）"
+    echo "$D" | grep -E '^[<>]' | head -40
+  } >> "$LOG"
+  logger -t wsintegrity -p auth.warning "关键文件变化（未自动接受基线）"
+  exit 1
+fi
+exit 0

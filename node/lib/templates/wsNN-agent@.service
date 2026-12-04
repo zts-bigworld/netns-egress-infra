@@ -1,0 +1,41 @@
+# managed-by: workspace-mgr
+# 单个智能体的安装、更新、卸载（workspace-ctl agent wsNN install|update|uninstall codex|claude|grok，页面上每个智能体的按钮）。
+# 实例名是「动作-id」，比如 wsNN-agent@uninstall-claude.service；ws-setup.sh 只认固定的词。
+# 和 wsNN-setup.service 同一个脚本、同一套沙箱和网络命名空间，以 WSUSER 身份运行；运行着也可以做。退出码 0 = 做成了。
+[Unit]
+Description=Workspace wsNN agent %i
+After=wsNN-net.service
+Requires=wsNN-net.service
+
+[Service]
+Type=oneshot
+User=WSUSER
+Group=WSUSER
+Slice=wsNN.slice
+WorkingDirectory=WSHOME
+NetworkNamespacePath=/run/netns/wsNN
+Environment=HOME=WSHOME
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=TZ=America/Los_Angeles
+Environment=WS_SETUP_MODE=agent
+Environment=WS_AGENT_JOB=%i
+# 每套自己的环境特征（时区、语言、分辨率）：文件在 root 专用目录里，不存在就跳过；里面的值覆盖上面的 Environment=。
+EnvironmentFile=-/etc/workspace-mgr/identity/wsNN/env
+ExecStart=/usr/local/lib/workspace-mgr/setup/ws-setup.sh
+TimeoutStartSec=1000
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=WSHOME
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+# 本地算力站（设计 29）：隔离区里 pc 连网关的套接字目录。只读绑定就够：连 Unix 套接字不要挂载可写，只要套接字文件本身允许。
+# 没有这个目录（没配对）就跳过；有了也只是一个套接字，里面不能新建文件（目录对这一套的用户有粘滞位，见 workspace-ctl compute）。
+BindReadOnlyPaths=-/run/workspace-compute/wsNN:/run/compute
+BindReadOnlyPaths=-/etc/workspace-mgr/identity/wsNN/machine-id:/etc/machine-id
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=65535

@@ -1,0 +1,50 @@
+# managed-by: workspace-mgr
+# 文件通道：以专用用户 wsNNf 运行的 sshd（普通用户权限，不是 root），在这一套自己的网络命名空间里只监听 10.200.N.2:2222。
+# 不以 wsNN 运行（隔离收紧 4，NFR-01(f)）：同一个用户的进程能被工作区看到，还能经 /proc/<pid>/root 读到这个单元挂载的
+# 主机私钥和授权公钥；不同的用户被 ProtectProc=invisible 藏起来。/home 换成空的临时目录，只绑定进来 /home/wsNN/data，
+# 所以它只看得见同步目录；两边都能读写靠 data 上的 ACL（wsNN-acl.service 以 wsNN 自己的身份设）。
+# 配置、主机密钥、授权公钥是 /etc/workspace-mgr/ssh/wsNN 的只读绑定；Mutagen 的代理程序在 wsNNf 自己的家目录里，工作区看不到。
+# 随工作区启动、随工作区停止（PartOf）；内存上限自己一份，同步吃满内存时只杀它自己，不连累 orca-ide。
+# 设计见 docs/02-设计/14-文件同步设计.md 第十一节。
+[Unit]
+Description=Workspace wsNN file channel
+After=wsNN-net.service wsNN.service
+Requires=wsNN-net.service
+PartOf=wsNN.service
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+User=wsNNf
+Group=wsNNf
+Slice=wsNN.slice
+WorkingDirectory=/var/lib/workspace-files/wsNN
+NetworkNamespacePath=/run/netns/wsNN
+Environment=HOME=/var/lib/workspace-files/wsNN
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=LANG=C.UTF-8
+ExecStartPre=+/usr/bin/mkdir -p /run/ws-files
+ExecStart=/usr/sbin/sshd -D -e -f /run/ws-files/sshd_config
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/workspace-files/wsNN
+TemporaryFileSystem=/home
+BindPaths=WSHOME/data
+BindReadOnlyPaths=/etc/workspace-mgr/ssh/wsNN:/run/ws-files
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=65535
+MemoryMax=MEMFILES
+TasksMax=TASKSMAX
+
+[Install]
+WantedBy=multi-user.target

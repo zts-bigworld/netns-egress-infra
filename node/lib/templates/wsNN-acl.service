@@ -1,0 +1,42 @@
+# managed-by: workspace-mgr
+# 文件通道的 ACL（wsNN）：让 wsNN 和文件通道的专用用户 wsNNf 都能读写 /home/wsNN/data。
+# 以 wsNN 自己的身份、在和 wsNN.service 一模一样的沙箱里运行：只改属主是 wsNN 的文件，不需要任何特权，
+# root 不碰工作区的目录树（root 传进来的文件由 ws-home-owner.service 先交还给 wsNN，第十二节）。由 workspace-ctl 在工作区启动时触发一次，之后 wsNN-acl.timer 每 5 分钟一次。
+# 设计见 docs/02-设计/14-文件同步设计.md 第十一节。
+[Unit]
+Description=Workspace wsNN file channel permissions
+After=wsNN-net.service
+Requires=wsNN-net.service
+
+[Service]
+Type=oneshot
+User=WSUSER
+Group=WSUSER
+Slice=wsNN.slice
+WorkingDirectory=WSHOME
+NetworkNamespacePath=/run/netns/wsNN
+Environment=HOME=WSHOME
+# 文件通道的专用用户（按编号，wsNNf）。用户名可以自己指定以后（2026-11-20），脚本不能再拿自己的用户名加 f 算
+Environment=WS_FILES_USER=wsNNf
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=LANG=C.UTF-8
+ExecStart=/usr/local/lib/workspace-mgr/setup/ws-files-acl.sh
+TimeoutStartSec=1800
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=WSHOME
+BindReadOnlyPaths=/etc/workspace-mgr/resolv.conf:/etc/resolv.conf
+# 本地算力站（设计 29）：和 wsNN.service 一样的沙箱（见 SandboxParityTest），套接字目录只读绑定，没有就跳过
+BindReadOnlyPaths=-/run/workspace-compute/wsNN:/run/compute
+BindReadOnlyPaths=-/etc/workspace-mgr/identity/wsNN/machine-id:/etc/machine-id
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=65535
+MemoryMax=256M

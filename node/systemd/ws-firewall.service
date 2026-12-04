@@ -1,0 +1,16 @@
+# managed-by: workspace-mgr
+[Unit]
+Description=Workspace isolation firewall baseline
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/workspace-mgr/ws-firewall.nft
+ExecStop=/usr/sbin/nft delete table inet wsiso
+
+[Install]
+WantedBy=multi-user.target

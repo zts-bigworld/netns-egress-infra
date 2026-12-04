@@ -1,0 +1,38 @@
+# managed-by: workspace-mgr
+# 文件互传钥匙（设计 26 第 6.2 节）：以 wsNN 身份，把 root 生成的私钥和钉住的主机公钥放进通讯区自己的 ~/.ssh。
+# 一次性单元，由 workspace-ctl filelink key 启动，用完不留（没有 Install 段，不 enable）。
+# 私钥和主机公钥在 root 专用的临时文件 /run/workspace-ctl/xferkey-wsNN、xferhost-wsNN（0600）里，
+# 经 LoadCredential 只读交给这个单元，不进命令行参数列表（workspace-ctl 的、systemctl 的）、日志、记录。
+# 没有网络（PrivateNetwork）：这一步只写三个文件。沙箱和 wsNN.service 一样（看不到主机、别的套、日志）。
+[Unit]
+Description=Workspace wsNN install file-transfer key (one-shot)
+After=wsNN-net.service
+Requires=wsNN-net.service
+
+[Service]
+Type=oneshot
+User=WSUSER
+Group=WSUSER
+Slice=wsNN.slice
+WorkingDirectory=WSHOME
+Environment=HOME=WSHOME
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=XFER_TARGET=XFERTARGET
+LoadCredential=key:/run/workspace-ctl/xferkey-wsNN
+LoadCredential=hosts:/run/workspace-ctl/xferhost-wsNN
+ExecStart=/usr/local/lib/workspace-mgr/setup/ws-xferkey.sh
+TimeoutStartSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=WSHOME
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+PrivateNetwork=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=1024
+MemoryMax=128M
+TasksMax=50

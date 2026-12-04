@@ -1,0 +1,49 @@
+# managed-by: workspace-mgr
+# 远程桌面的 xrdp（ws02）：命名空间内 0.0.0.0:999 → libvnc → 127.0.0.2:590（xrdp-front）→ 10.200.1.2:5901（Xvnc）。
+# 不以 ws02 运行（DynamicUser）：RDP 客户端会把 Windows 电脑名、用户名发给 xrdp，同一个用户的进程能被工作区看到，
+# 不同的用户被 ProtectProc=invisible 藏起来。证书、私钥、配置在 root 专用的 /etc/workspace-mgr/rdp/ws02，
+# 经 LoadCredential 只读交给这个单元，工作区读不到也改不了（所以关掉的剪贴板改不回来）。
+# 999 和 xrdp-front 的 590 都在 1024 以下：只有这个单元有 CAP_NET_BIND_SERVICE，xrdp 停下时工作区也抢不到这两个端口。
+# xrdp 的 pid 路径是编译时写死的 /run/xrdp，所以给它一个这一套私有的 tmpfs；ExecStartPre 的 + 只用来保证主机上有这个挂载点。
+# 设计见 docs/02-设计/10-桌面与智能体设计.md 第五节 b。
+[Unit]
+Description=Workspace ws02 remote desktop gateway
+After=ws02-net.service ws02-desktop.service
+Requires=ws02-net.service
+BindsTo=ws02-desktop.service
+PartOf=ws02-desktop.service
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+DynamicUser=yes
+Slice=ws02.slice
+NetworkNamespacePath=/run/netns/ws02
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=LANG=C.UTF-8
+LoadCredential=cert.pem:/etc/workspace-mgr/rdp/ws02/cert.pem
+LoadCredential=key.pem:/etc/workspace-mgr/rdp/ws02/key.pem
+LoadCredential=xrdp.ini:/etc/workspace-mgr/rdp/ws02/xrdp.ini
+ExecStartPre=+/usr/bin/mkdir -p /run/xrdp
+# xrdp-front 先拉起转发（子进程，停单元时一起收掉），再 exec 成 xrdp，所以主进程仍是 xrdp。
+ExecStart=/usr/local/lib/workspace-mgr/xrdp-front 10.200.1.2 /run/credentials/ws02-xrdp.service/xrdp.ini
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=/root /run/dbus/system_bus_socket /run/systemd/private /var/log /run/utmp /run/log/journal /run/systemd/journal /var/lib/workspace-mgr /var/lib/workspace-ctl -/etc/ssh -/etc/pam.d/sshd -/usr/local/sbin/ssh-strip-client-ip -/var/lib/workspace-files -/var/lib/workspace-compute -/etc/workspace-compute
+ProtectProc=invisible
+PrivateTmp=yes
+PrivateIPC=yes
+TemporaryFileSystem=/run/xrdp:mode=1777
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+LockPersonality=yes
+LimitNOFILE=4096
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
